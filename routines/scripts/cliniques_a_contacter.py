@@ -284,8 +284,28 @@ MAIL_RX = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 TEL_RX = re.compile(r"(?:\+33\s?|0)[1-9](?:[ .-]?\d{2}){4}")
 
 
+# Contenu complet = sections empilées (séparateur ──────────, plus récente en haut). Une section de commentaire
+# (scrape-veto, airtable_push.mark_comment) se lit : « [date] lien · canal », « 💬 COMMENTAIRE de X sous le post
+# de Y — ce qui suit « Post commenté » n'est pas de X. », le commentaire, puis « ━━━ Post commenté — Y ━━━ » et
+# le post de Y recopié jusqu'à la fin de la section. On coupe sur le DÉLIMITEUR de ce bloc, et section par
+# section : couper sur les mots seuls tombait dans la ligne 💬, qui les cite — le commentaire et toutes les
+# sections plus anciennes disparaissaient (le 10/12/2026, 354 des 468 posts clinique à commentaire n'avaient
+# plus un mot de texte propre : score sans texte, mails non lus, dossier des mails d'intro vide). La ligne 💬 part aussi, comme dans les signatures de scrape-veto : elle est
+# écrite par le scrape, pas par la clinique, et nomme Y — « sous le post de Vétérinaire mixte 3 ans » valait
+# un bonus « clinique de campagne », le nom d'un auteur blacklisté classait la clinique « intermédiaire ».
+SECTION_RX = re.compile(r"\n*─{5,}\n*")
+TIERS = "━━━ Post commenté"
+COMMENT_MARK = "💬 COMMENTAIRE"
+
+
 def body(f):
-    return (f.get("Contenu complet", "") or "").split("Post commenté")[0]
+    """Ce qu'a écrit l'auteur du post, section par section : sans la ligne 💬 posée par le scrape, ni le post
+    d'un tiers recopié sous un commentaire. Les en-têtes « [date] lien · canal » restent (dates du score)."""
+    secs = []
+    for s in SECTION_RX.split(f.get("Contenu complet", "") or ""):
+        lignes = s.split(TIERS)[0].rstrip().split("\n")
+        secs.append("\n".join(l for l in lignes if not l.lstrip().startswith(COMMENT_MARK)))
+    return "\n\n──────────\n\n".join(secs)
 
 
 def mails_de(f, t):

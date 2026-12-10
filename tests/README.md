@@ -12,6 +12,7 @@ node tests/expansion_clic.test.js                   # jsdom aussi
 node tests/queue_et_libelles.test.js                # jsdom aussi
 python3 tests/revision_svs.test.py                  # aucune dépendance
 python3 tests/maj_candidats_perimetre.test.py      # aucune dépendance
+python3 tests/cliniques_corps_commentaire.test.py  # aucune dépendance
 python3 tests/temavet_cvtheque.test.py             # aucune dépendance
 node tests/temavet_incremental.test.js             # jsdom aussi
 node tests/liens_markdown.test.mjs                  # aucune dépendance
@@ -90,6 +91,15 @@ Règle d'Alex : le texte des notes ne sert qu'à dater le dernier contact (relan
 écartées), le champ « Statut Recherche » décide. Le test vérifie sur une base simulée qu'une question,
 une phrase sur une clinique ou même un « j'ai trouvé » écrit par le candidat ne le sortent pas tant
 que son statut reste « En recherche active », et que les relances ne rajeunissent pas le contact.
+
+**`cliniques_corps_commentaire.test.py`** — `body()` de `routines/scripts/cliniques_a_contacter.py`
+(10/12/2026). Elle coupait le Contenu complet sur les mots « Post commenté », que la ligne
+« 💬 COMMENTAIRE … ce qui suit « Post commenté » n'est pas de X » de scrape-veto cite déjà : le
+commentaire et toutes les sections plus anciennes disparaissaient (354 posts clinique sur 468 sans un
+mot de texte propre ; le n°2892 parti dans un lot avec un `contenu` vide). Le test extrait `body()` par
+l'AST (le script lit Airtable dès le chargement) et vérifie, section par section, que le commentaire et
+l'annonce restent, que le post du tiers, ses mails et téléphones et la ligne 💬 partent, et que chaque
+date de section reste lisible pour le compte des republications.
 
 **`revision_svs.test.py`** — une annonce SVS modifiée au-delà des 80 premiers caractères, à date
 inchangée (5537 Am Sonnenberg, 5521 Herkules le 28/10/2026), était « ignorée (déjà en base) » par
