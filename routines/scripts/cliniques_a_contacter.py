@@ -43,7 +43,9 @@ Adhérents Vetcoop (décision d'Alex, 18/09/2026) : SaRecrute est partenaire rec
 d'achat Vetcoop (tarifs membres, commission d'apport d'affaires, non-sollicitation). Le script lit la
 table « Adhérents Vetcoop » et reconnaît un post d'adhérent par la case « Membre Vetcoop » du post ou de
 la fiche Clinique rapprochée, par mail, par domaine de mail (hors domaines génériques) ou par nom
-normalisé ; il coche alors « Membre Vetcoop » sur le post (jamais décoché). Un post d'adhérent est
+normalisé ; il coche alors « Membre Vetcoop » sur le post. Vetcoop ne compte que des cabinets suisses : un
+post situé hors de Suisse n'est jamais un adhérent, et sa case est décochée (09/12/2026, homonymes français
+Vet Passion et Ma véto) ; le nom seul ne suffit qu'en Suisse avérée (voir vetcoop()). Un post d'adhérent est
 retenu même sans candidat compatible au vivier, lourdement pondéré (« +10 adhérent Vetcoop », score
 /33), passe en tête du réservoir, revient dans le réservoir chaque semaine tant qu'il n'est ni converti
 ni archivé (la règle des 14 jours ne le retient pas), et ne part QU'À la recruteuse VETCOOP_RECRUTEUSE
@@ -133,7 +135,7 @@ cl = load("cliniques.json", "Cliniques", {"fields[]": ["Nom de la clinique", "St
 cands = load("candidatures.json", "Candidatures", {"fields[]": ["Statut candidature", "Candidat"]})
 exclus = load("exclus.json", "Auteurs posts exclus", {})
 recruteurs = load("recruteurs.json", T_RECRUTEURS, {"filterByFormula": "{Actif}", "fields[]": ["Nom", "Email", "Actif"]})
-adherents = load("adherents_vetcoop.json", "Adhérents Vetcoop", {"filterByFormula": "NOT({Sorti})", "fields[]": ["Nom adhérent", "Email 1", "Email 2"]})
+adherents = load("adherents_vetcoop.json", "Adhérents Vetcoop", {"filterByFormula": "NOT({Sorti})", "fields[]": ["Nom adhérent", "Email 1", "Email 2", "Localité"]})
 canaux = {r["id"]: r["fields"].get("Name", "") for r in load("canaux.json", "Canaux de diffusion", {"fields[]": ["Name"]})}
 NOMS = {r["fields"]["Email"]: r["fields"].get("Nom", r["fields"]["Email"]) for r in recruteurs if r["fields"].get("Email")}
 
@@ -323,9 +325,10 @@ def norm_nom(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-AD_MAILS, AD_DOM, AD_NOMS = {}, {}, {}
+AD_MAILS, AD_DOM, AD_NOMS, AD_LIEU = {}, {}, {}, {}
 for _r in adherents:
     _g = _r["fields"]; _nom = _g.get("Nom adhérent", "")
+    AD_LIEU[_nom] = _g.get("Localité") or ""
     for _m in (_g.get("Email 1"), _g.get("Email 2")):
         if _m:
             AD_MAILS[norm_mail(_m)] = _nom
@@ -337,12 +340,33 @@ for _r in adherents:
         AD_NOMS[_k] = _nom
 
 
-def vetcoop(f, t, kf):
+def en_suisse(f):
+    """Le post est-il situé en Suisse ? True, False, ou None si l'annonce ne dit pas où.
+    Zones de recherche d'abord (posées au scrape : « Canton de Vaud », « Suisse », « 80 - Somme »…), puis le
+    texte libre de Zone de recherche. conv_pays ne sert pas : il vaut France quand le lieu est inconnu."""
+    pays = {country_of(z) for z in f.get("Zones de recherche", [])}
+    if pays:
+        return "Suisse" in pays
+    if re.search(r"\b(?:suisse|schweiz|canton)\b", f.get("Zone de recherche") or "", re.I):
+        return True
+    return None
+
+
+def vetcoop(f, t, kf, how):
     """Le post vient-il d'un adhérent Vetcoop ? Renvoie le motif (lisible dans Raisons) ou None.
-    Ordre : case du post, fiche Clinique rapprochée, mail exact, domaine non générique, nom normalisé."""
+    Ordre : case du post, fiche Clinique rapprochée, mail exact, domaine non générique, nom normalisé.
+    Vetcoop ne compte que des cabinets suisses : un post situé hors de Suisse n'est JAMAIS un adhérent, quoi
+    qu'en disent la case, la fiche, le mail ou le nom (retour de Sarah, 09/12/2026 : « Vet Passion » de
+    Muille-Villette, dans la Somme, pris pour Vet Passion SA de Lausanne sur le seul nom, case cochée et mail
+    d'intro « votre clinique est membre » rédigé ; même piège avec « Ma véto » de La Bouëxière contre Ma Véto
+    SA d'Ecublens). Le nom seul ne suffit qu'en Suisse avérée ; un lieu inconnu demande le mail, le domaine,
+    ou une fiche Clinique rapprochée autrement que par le nom."""
+    lieu = en_suisse(f)
+    if lieu is False:
+        return None
     if f.get("Membre Vetcoop"):
         return "case cochée sur le post"
-    if kf and kf.get("Membre Vetcoop"):
+    if kf and kf.get("Membre Vetcoop") and (lieu or how != "nom"):
         return "fiche Clinique cochée"
     ms = [norm_mail(m) for m in mails_de(f, t)]
     for m in ms:
@@ -353,8 +377,9 @@ def vetcoop(f, t, kf):
         if d in AD_DOM:
             return f"domaine de l'adhérent « {AD_DOM[d]} »"
     k = norm_nom(f.get("Nom de la clinique"))
-    if k and k in AD_NOMS:
-        return f"nom de l'adhérent « {AD_NOMS[k]} »"
+    if lieu and k and k in AD_NOMS:
+        lieu_ad = AD_LIEU.get(AD_NOMS[k])
+        return f"nom de l'adhérent « {AD_NOMS[k]} »" + (f", {lieu_ad}" if lieu_ad else "")
     return None
 
 
@@ -460,7 +485,9 @@ def score(f):
     glabel, gwhy = groupe(f, t, kf)
     if glabel == "intermédiaire":
         excl = excl or gwhy
-    vc = vetcoop(f, t, kf)
+    vc = vetcoop(f, t, kf, how)
+    # case posée par une version d'avant le garde-fou du pays : décochée à la prochaine écriture
+    vc_faux = bool(f.get("Membre Vetcoop")) and en_suisse(f) is False
     if vc:
         # un adhérent qui cherche est retenu même si le vivier ne donne rien aujourd'hui : c'est Sarah qui décide
         if excl in ("aucun candidat compatible au vivier", "pas de département exploitable"):
@@ -472,7 +499,7 @@ def score(f):
         tels_n.setdefault(norm_tel(tl), re.sub(r"[ .-]", "", tl))
     return dict(score=s, excl=excl, why=why, age=age, n=n, span=span, m=m, mails=sorted({norm_mail(x) for x in mails}),
                 tels=sorted(tels_n.values()), known_id=kid, known=kf, how=how, groupe=glabel, groupe_why=gwhy, has_mail=has_mail,
-                vetcoop=vc)
+                vetcoop=vc, vetcoop_faux=vc_faux)
 
 
 rows = []
@@ -481,7 +508,10 @@ for p in posts:
 elig = [r for r in rows if r["excl"] is None]
 groupes = [r for r in elig if r["groupe"]]
 sans_mail = [r for r in elig if not r["groupe"] and not r["known"] and not r["has_mail"]]
-new = [r for r in elig if not r["groupe"] and not r["known"] and r["has_mail"]]
+# un post archivé a été traité ou écarté par la recruteuse (« Retour sur la sélection » dit souvent pourquoi) : il
+# garde Score et Raisons, mais ne revient jamais au réservoir (09/12/2026 : VetEtoile, archivé « groupe Anicura »,
+# et Vet Passion, archivé « pas Vetcoop », y étaient encore)
+new = [r for r in elig if not r["groupe"] and not r["known"] and r["has_mail"] and not r["f"].get("Archivé")]
 relance = [r for r in elig if not r["groupe"] and r["known"] and r["known"].get("Status commercial") not in ("Signé", "Refusé", "Annonce plus dispo")]
 ecart = [r for r in elig if not r["groupe"] and r["known"] and r["known"].get("Status commercial") in ("Signé", "Refusé", "Annonce plus dispo")]
 excl_count = collections.Counter(r["excl"].split(":")[0].split(" il y a")[0] for r in rows if r["excl"])
@@ -611,6 +641,17 @@ def _memoriser(updates):
             by_id[rid]["f"]["Attribué à"] = {"email": flds[F["attribue_a"]]["email"]}
 
 
+def case_vetcoop(r):
+    """Écriture de la case « Membre Vetcoop » du post : on coche un adhérent reconnu ; on ne décoche que la case
+    d'un post situé hors de Suisse (forcément fausse : Vetcoop ne compte que des cabinets suisses, et la case part
+    sur la fiche Clinique à la conversion par conv_membre_vetcoop). Toute autre case cochée reste."""
+    if r["vetcoop"] and not r["f"].get("Membre Vetcoop"):
+        return {F["membre_vetcoop"]: True}
+    if r.get("vetcoop_faux"):
+        return {F["membre_vetcoop"]: False}
+    return {}
+
+
 def attribuer():
     recs = sorted([r["fields"] for r in recruteurs if r["fields"].get("Email")], key=lambda x: x.get("Nom", ""))
     if not recs:
@@ -662,8 +703,7 @@ def attribuer():
     for r in rows:
         upd = {F["score"]: r["score"] if r["excl"] is None else None, F["raisons"]: raisons(r),
                F["clinique_existante"]: [r["known_id"]] if r["known_id"] else []}
-        if r["vetcoop"] and not r["f"].get("Membre Vetcoop"):
-            upd[F["membre_vetcoop"]] = True  # on coche, on ne décoche jamais
+        upd.update(case_vetcoop(r))
         updates[r["id"]] = upd
     attribues = set()
     for email, lot in lots.items():
@@ -728,8 +768,7 @@ def recharger():
             updates[r["id"]] = {F["score"]: r["score"], F["raisons"]: raisons(r),
                                 F["clinique_existante"]: [r["known_id"]] if r["known_id"] else [],
                                 F["attribue_a"]: {"email": email}, F["attribue_le"]: str(today), F["attribue_jusquau"]: str(jusquau)}
-            if r["vetcoop"] and not r["f"].get("Membre Vetcoop"):
-                updates[r["id"]][F["membre_vetcoop"]] = True
+            updates[r["id"]].update(case_vetcoop(r))
     _memoriser(updates)
     if not A.dry_run:
         _patch(T_POSTS, updates)
@@ -767,8 +806,7 @@ def vetcoop_immediat():
         updates[r["id"]] = {F["score"]: r["score"], F["raisons"]: raisons(r),
                             F["clinique_existante"]: [r["known_id"]] if r["known_id"] else [],
                             F["attribue_a"]: {"email": sarah}, F["attribue_le"]: str(today), F["attribue_jusquau"]: str(jusquau)}
-        if not r["f"].get("Membre Vetcoop"):
-            updates[r["id"]][F["membre_vetcoop"]] = True
+        updates[r["id"]].update(case_vetcoop(r))
     _memoriser(updates)
     if updates and not A.dry_run:
         _patch(T_POSTS, updates)
@@ -837,6 +875,13 @@ if A.vetcoop_immediat:
 if not A.attribuer and not A.recharger and not A.vetcoop_immediat:
     out.append("## Top 20 nouvelles cliniques avec mail (lecture seule)")
     out += [ligne(r) for r in sorted(new, key=lambda r: (-r["score"], r["age"]))[:20]]
+faux_vc = [r for r in rows if r.get("vetcoop_faux")]
+if faux_vc:
+    ecrit = A.attribuer and not A.dry_run and lots
+    out.append(f"\n## Case « Membre Vetcoop » cochée sur un post hors de Suisse : {'décochée' if ecrit else 'à décocher (décochée à la prochaine attribution)'}")
+    out += [f"- n°{r['f'].get('Numéro')} {r['f'].get('conv_nom_clinique') or r['f'].get('Nom de la clinique')} ({r['f'].get('Zone de recherche') or r['f'].get('conv_county')})"
+            + (" — un « Mail intro proposé » existe et parle de Vetcoop : à vider avant tout envoi" if "vetcoop" in (r['f'].get('Mail intro proposé') or '').lower() else "")
+            for r in faux_vc]
 probables = [r for r in groupes if r["groupe"] == "probable"]
 if probables:
     out.append("\n## Groupes probables à faire arbitrer par Alex (blacklist scrape-veto)")
