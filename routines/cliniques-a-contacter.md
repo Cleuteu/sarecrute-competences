@@ -29,9 +29,9 @@ Bonjour Docteur <Nom>,
 
 Je me présente, je suis vétérinaire et consultante en recrutement. J'accompagne des cliniques indépendantes ou de petits groupes pour les aider à recruter, et des vétérinaires à trouver le poste qui correspond à leurs attentes.
 
-J'ai vu votre annonce <sur Facebook | sur le portail de l'emploi de la SVS> : vous recherchez <le poste> pour votre <cabinet | clinique> à <ville>. <Une phrase, deux au plus, qui montre que l'annonce a été lue.> J'ai plusieurs profils avec lesquels j'échange susceptibles d'être intéressés par votre <cabinet | clinique>, <débutants ou expérimentés>.
+Je me permets de vous contacter suite à votre annonce <sur Facebook | sur le portail de l'emploi de la SVS>. J'échange avec plusieurs vétérinaires qui recherchent un poste <activité>< temps de travail>< région>, <débutants ou expérimentés | autonomes ou expérimentés>.
 
-Depuis juillet, SaRecrute est le partenaire recrutement de Vetcoop, dont votre <cabinet | clinique> est membre. Les cliniques du groupement bénéficient de conditions qui leur sont réservées. Comme pour toutes les cliniques que nous accompagnons, nous travaillons au succès : si nous ne plaçons pas de vétérinaire, vous ne nous devez rien.
+Depuis juillet, SaRecrute est le partenaire recrutement de Vetcoop, dont votre <cabinet | clinique> est membre. Les cliniques du groupement bénéficient de conditions qui leur sont réservées. Comme pour toutes les cliniques que nous accompagnons, nous travaillons au succès : si aucun vétérinaire n'est recruté dans votre structure par notre biais, vous ne nous devez rien.
 
 Seriez-vous disponible prochainement pour échanger par téléphone afin que j'en sache plus sur votre recherche et que je vous explique quelles seraient les modalités si je vous accompagne ?
 
@@ -42,16 +42,32 @@ Cordialement,
 
 Règles de remplissage :
 
-- `<Nom>` : le nom de famille du contact si `contact` est une vraie personne (« Bonjour Docteur Monnard, »). Si le contact est vide, ou si c'est un nom de clinique ou de page (« Clinique vétérinaire des 4 vents »), écris simplement « Bonjour Docteur, ».
+- `<Nom>` : le nom de famille du contact si `contact` est une vraie personne (« Bonjour Docteur Monnard, »). Si l'annonce nomme le vétérinaire à contacter (« contactez le Dr Souque »), c'est lui qu'on salue, même quand `contact` est un nom de page. Si le contact est vide, ou si c'est un nom de clinique ou de page (« Clinique vétérinaire des 4 vents »), écris simplement « Bonjour Docteur, ». Si l'annonce dit que le contact n'est pas vétérinaire (gérante, assistante, office manager), « Bonjour Madame <Nom>, » ou « Bonjour Monsieur <Nom>, ».
+- Le paragraphe de l'annonce ne redit JAMAIS l'annonce à la clinique : elle sait ce qu'elle a écrit. Ni « vous recherchez », ni « vous précisez », ni ville, ni nom de la clinique, ni taux d'activité, ni équipe, plateau technique, gardes, astreinte, logement, rémunération, date de début ou ambiance. Sarah a supprimé ce passage dans chaque brouillon qu'elle a envoyé (relevé de ses mails du 10/12/2026). La personnalisation passe par nos candidats : le poste qu'ils recherchent, décrit de leur point de vue en trois traits au plus (activité, temps de travail, région). Le paragraphe tient en ces deux phrases, sans en ajouter une troisième.
 - Le canal : « sur le portail de l'emploi de la SVS » si `canaux` contient « Portail emploi SVS », sinon « sur Facebook ».
-- `<le poste>` : reprends `poste` tel quel quand il est rempli (il commence par « un » ou « une »), sinon formule-le en une demi-ligne à partir de l'annonce.
-- La phrase de lecture : ce qui caractérise le poste ou la structure dans l'annonce, repris sans rien inventer : activité (canine, mixte, rurale, équine, urgences, domicile), plateau technique, gardes ou absence de gardes, taux d'activité, jeune diplômé bienvenu, perspective d'association, cadre géographique. Une phrase, deux au plus. Pas d'adjectif flatteur, pas de superlatif.
-- `<débutants ou expérimentés>` : « débutants ou expérimentés » si `experience` est vide, Débutant ou Etudiant ; « expérimentés » si Autonome ou 1 à 2 ans ; adapte si l'annonce précise un profil (spécialiste, associé).
+- `<activité>`, à partir de `pratiques_requises` (sinon de `poste`, `emploi` ou de l'annonce) : « en canine » (Canine, avec ou sans NAC) ; « en mixte » (Canine avec au moins une pratique rurale : Bovins, Allaitant, Laitier, Ovin/Caprin, Porcin, Volailles) ; « en rurale » (pratiques rurales seules) ; « en équine » (Equine seule) ; « en canine et équine » ; « en équine et rurale » ; « en NAC » (NAC seule). Lis aussi `pratiques_optionnelles` et l'annonce : quand ils contredisent `pratiques_requises`, c'est l'annonce qui tranche. Une annonce qui accepte deux activités (« vétérinaire canin ou mixte ») donne « en canine ou en mixte » ; une annonce qui exige plusieurs espèces même au choix (« mixte canine/rurale ou canine/équine », gardes dans les trois espèces) donne « en mixte ». Si l'activité ne se déduit de rien, écris « un poste similaire » et omets temps de travail et région.
+- `< temps de travail>` : « à temps plein » ou « à temps partiel » seulement si `temps` contient une seule de ces deux valeurs ; s'il contient les deux ou rien, omets-le. Omets-le aussi quand l'annonce laisse le choix, accepte un taux réduit (« 80 à 100 % » n'est pas un temps plein) ou prévoit que le volume évolue (« quelques jours par mois, puis temps plein »). Jamais le pourcentage, ni le nombre de jours.
+- `< région>` : la région, jamais la ville, le code postal, le département ou le canton. France, d'après le département de `county` : « en Auvergne-Rhône-Alpes », « en Bourgogne-Franche-Comté », « en Bretagne », « en Centre-Val de Loire », « en Corse », « dans le Grand Est », « dans les Hauts-de-France », « en Île-de-France », « en Normandie », « en Nouvelle-Aquitaine », « en Occitanie », « dans les Pays de la Loire », « en Provence-Alpes-Côte d'Azur ». Suisse, d'après le canton : « en Suisse romande » (Vaud, Genève, Neuchâtel, Jura, et Fribourg ou Valais quand la ville est francophone), « en Suisse alémanique » (cantons germanophones, et Fribourg ou Valais quand la ville est germanophone), « au Tessin ». Belgique : « en Wallonie », « à Bruxelles », « en Flandre ». Luxembourg : « au Luxembourg ». Si l'annonce couvre deux régions, ou si le lieu est inconnu, omets la région.
+- `<débutants ou expérimentés | autonomes ou expérimentés>` : « débutants ou expérimentés » si `experience` est vide, Débutant ou Etudiant ; « autonomes ou expérimentés » si 1 à 2 ans ou Autonome (formule de Sarah, 21/09/2026). Pour Spécialiste, décris le poste par la spécialité (« un poste de chirurgien en canine en Occitanie ») et termine par « expérimentés ». « expérimentés » seul aussi quand l'annonce exige une expérience significative ou cherche un associé.
+- Exemple, pour une annonce SVS d'un cabinet canin vaudois à 60 % : « Je me permets de vous contacter suite à votre annonce sur le portail de l'emploi de la SVS. J'échange avec plusieurs vétérinaires qui recherchent un poste en canine à temps partiel en Suisse romande, débutants ou expérimentés. »
 - Le paragraphe Vetcoop n'est présent que si `membre_vetcoop` est vrai. S'il est faux, il disparaît entièrement et le mot « Vetcoop » n'apparaît nulle part.
 - Le dernier paragraphe et « Cordialement, » ne changent jamais.
-- `<signature>` selon `recruteuse.nom` : pour Sarah Vanhersel, trois lignes « Sarah Vanhersel », « Vétérinaire et consultante en recrutement », « +33 6 75 08 38 86 » ; pour Pamela Martinez, quatre lignes « Pamela Martinez Martinez », « Vétérinaire et consultante en recrutement », « SaRecrute », « +33 06 70 86 51 48 ». Jamais l'une à la place de l'autre.
-- Langue : français. Si l'annonce est en allemand et que `langues` ne contient pas « Français », rédige en allemand avec la même structure (« Guten Tag Herr/Frau <Nom>, », vouvoiement, mention que l'échange téléphonique peut se faire en français ou en anglais), signature inchangée.
-- Interdits absolus : tout montant ou devise ; tout pourcentage de remise ou de tarif (un taux d'activité repris de l'annonce, « 60 à 80 % », est permis) ; tout chiffre sur des délais ou des résultats ; la formule « prise de poste effective » ou « dus à la prise de poste » ; le tutoiement ; toute information qui n'est ni dans l'annonce ni dans les champs du dossier. Le mail ne parle jamais de prix : les conditions se donnent au téléphone.
+- `<signature>` selon `recruteuse.nom`, recopiée caractère pour caractère, sans ligne vide entre ses lignes. Pour Sarah Vanhersel, trois lignes, telles qu'elle les envoie (mail du 09/12/2026) :
+  ```
+  Sarah Vanhersel
+  Vétérinaire et consultante en recrutement - SaRecrute
+  +33 6 75 08 38 86
+  ```
+  Pour Pamela Martinez, quatre lignes :
+  ```
+  Pamela Martinez Martinez
+  Vétérinaire et consultante en recrutement
+  SaRecrute
+  +33 06 70 86 51 48
+  ```
+  Jamais l'une à la place de l'autre. Le script d'écriture refuse toute autre signature.
+- Langue : français. Si l'annonce est en allemand et que `langues` ne contient pas « Français », rédige en allemand avec la même structure et les mêmes interdits (« Guten Tag Herr/Frau <Nom>, », vouvoiement, une phrase d'accroche sans redire l'annonce, les vétérinaires qui recherchent un poste du même type, mention que l'échange téléphonique peut se faire en français ou en anglais), signature inchangée.
+- Interdits absolus : tout chiffre dans le paragraphe de l'annonce, pourcentage compris ; tout montant ou devise ; tout chiffre sur des délais ou des résultats ; la formule « prise de poste effective » ou « dus à la prise de poste » ; le tutoiement ; toute information qui n'est ni dans l'annonce ni dans les champs du dossier. Le mail ne parle jamais de prix : les conditions se donnent au téléphone.
 - Paragraphes séparés par une ligne vide, pas de puces, pas de gras, pas de tirets longs, pas d'objet (l'objet est fixé par le bouton).
 
 Écris les mails dans `mails.json` : un objet dont les clés sont les `post_id` du dossier et les valeurs le corps complet du mail. Un post pour lequel tu ne peux pas écrire un mail honnête (annonce vide, hors sujet, langue que tu ne maîtrises pas) n'apparaît pas dans `mails.json` ; dis-le dans le compte rendu. Puis lance :

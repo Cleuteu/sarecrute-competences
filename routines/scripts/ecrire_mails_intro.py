@@ -10,14 +10,20 @@ Usage :
 C'est le seul endroit qui écrit ce champ. La routine rédige, ce script vérifie puis écrit ; un mail
 refusé n'empêche pas les autres. Garde-fous, dans l'ordre :
   * le post est dans le dossier (on n'écrit jamais sur un post que le script d'attribution n'a pas servi) ;
-  * texte non vide, 300 à 3 000 caractères, qui commence par « Bonjour » ou « Guten Tag » ;
-  * aucun montant (€, CHF), aucun pourcentage de remise ou de tarif (un taux d'activité repris de
-    l'annonce, « 60 à 80 % », est permis), aucune promesse de délai chiffrée, aucune
-    mention « prise de poste effective » / « Stellenantritt » (décisions d'Alex, 18/09/2026 : pas de prix
-    dans le mail d'intro ; le « au succès » se dit « si nous ne plaçons pas de vétérinaire, vous ne nous
-    devez rien », jamais « dus à la prise de poste ») ;
-  * la signature porte le nom de la recruteuse attributaire, et personne d'autre ;
+  * texte non vide, 300 à 1 600 caractères, qui commence par « Bonjour » ou « Guten Tag » ;
+  * aucun montant (€, CHF), aucun pourcentage de remise ou de tarif, aucune promesse de délai chiffrée,
+    aucune mention « prise de poste effective » / « Stellenantritt » (décisions d'Alex, 18/09/2026 : pas de
+    prix dans le mail d'intro ; le « au succès » se dit comme Sarah l'écrit, « si aucun vétérinaire n'est
+    recruté dans votre structure par notre biais, vous ne nous devez rien », jamais « dus à la prise de poste ») ;
+  * le mail se termine par la signature de la recruteuse attributaire, recopiée caractère pour caractère
+    (SIGNATURES, relevées dans les mails envoyés), et le prénom de l'autre n'apparaît nulle part ;
   * « Vetcoop » apparaît si et seulement si le post est marqué membre_vetcoop dans le dossier ;
+  * en français, le gabarit paragraphe par paragraphe : salutation, présentation fixe, paragraphe de
+    l'annonce en deux phrases (accroche de Sarah, puis les vétérinaires qui recherchent un poste du même
+    type), Vetcoop fixe s'il y a lieu, demande d'appel fixe, « Cordialement, », signature. Le paragraphe
+    de l'annonce ne redit pas l'annonce : ni « vous recherchez / précisez… », ni ville, ni chiffre, ni
+    équipe, plateau, gardes, astreinte, logement, rémunération, ambiance (décision d'Alex, 09/12/2026 :
+    Sarah supprimait ce passage de chaque brouillon avant d'envoyer) ;
   * relecture du post juste avant d'écrire : « Mail intro proposé » toujours vide, toujours attribué à la
     même recruteuse, ni archivé ni converti (la recruteuse a pu avancer entre les deux étapes).
 Sortie : rapport sur stdout. Code 0 si tout est écrit, 2 si au moins un mail a été refusé, 1 sur erreur d'API.
@@ -42,6 +48,28 @@ KEY = os.environ.get("AIRTABLE_API_KEY")
 if not KEY:
     sys.exit("AIRTABLE_API_KEY absente de l'environnement : rien n'est lu ni écrit. Arrêt.")
 H = {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
+
+# Signatures telles que les recruteuses les envoient (Sarah : mail du 09/12/2026 au cabinet de la Clergère).
+# Une recruteuse absente de ce dictionnaire n'a pas de mail : ajouter sa signature ici et dans le gabarit.
+SIGNATURES = {
+    "Sarah Vanhersel": "Sarah Vanhersel\nVétérinaire et consultante en recrutement - SaRecrute\n+33 6 75 08 38 86",
+    "Pamela Martinez": "Pamela Martinez Martinez\nVétérinaire et consultante en recrutement\nSaRecrute\n+33 06 70 86 51 48",
+}
+PRESENTATION = ("Je me présente, je suis vétérinaire et consultante en recrutement. J'accompagne des cliniques indépendantes "
+                "ou de petits groupes pour les aider à recruter, et des vétérinaires à trouver le poste qui correspond à leurs attentes.")
+APPEL = ("Seriez-vous disponible prochainement pour échanger par téléphone afin que j'en sache plus sur votre recherche "
+         "et que je vous explique quelles seraient les modalités si je vous accompagne ?")
+RX_SALUT = re.compile(r"Bonjour (?:Docteur|Madame|Monsieur)(?: [^\s,][^,\n]{0,60})?,")
+RX_ANNONCE = re.compile(r"Je me permets de vous contacter suite à votre annonce (sur Facebook|sur le portail de l'emploi de la SVS)\. "
+                        r"J'échange avec plusieurs vétérinaires qui recherchent (un poste [^.!?\n]{2,140}), "
+                        r"(?:débutants ou expérimentés|autonomes ou expérimentés|expérimentés)\.")
+RX_VETCOOP = re.compile(r"Depuis juillet, SaRecrute est le partenaire recrutement de Vetcoop, dont votre (?:cabinet|clinique) est membre\. "
+                        r"Les cliniques du groupement bénéficient de conditions qui leur sont réservées\. Comme pour toutes les "
+                        r"cliniques que nous accompagnons, nous travaillons au succès : si aucun vétérinaire n'est recruté dans "
+                        r"votre structure par notre biais, vous ne nous devez rien\.")
+# ce qui, dans le paragraphe de l'annonce, redit l'annonce à la clinique
+REDIT = re.compile(r"\bvous (?:recherchez|cherchez|précisez|proposez|indiquez|souhaitez|offrez|êtes à la recherche)\b|\béquipe\b|"
+                   r"plateau|\bgardes?\b|astreinte|ambiance|logement|rémunération|salaire|\d|%", re.I)
 
 INTERDITS = [
     (re.compile(r"€|\bCHF\b|\beuros?\b|\bfrancs?\b", re.I), "montant ou devise"),
@@ -75,26 +103,68 @@ def verifier(pid, texte):
         pb.append("ne commence pas par « Bonjour » ou « Guten Tag »")
     if len(t) < 300:
         pb.append(f"trop court ({len(t)} caractères)")
-    if len(t) > 3000:
-        pb.append(f"trop long ({len(t)} caractères)")
+    if len(t) > 1600:
+        pb.append(f"trop long ({len(t)} caractères) : le paragraphe de l'annonce redit sans doute l'annonce")
     for rx, motif in INTERDITS:
         m = rx.search(t)
         if m:
             pb.append(f"{motif} (« {m.group(0)} »)")
     nom = (d["recruteuse"].get("nom") or "").strip()
-    if nom:
-        if not all(part.lower() in t.lower() for part in nom.split()):
-            pb.append(f"signature : « {nom} » attendu")
-        autres = {"Sarah Vanhersel", "Pamela Martinez"} - {nom}
-        for a in autres:
-            if a.split()[0].lower() in t.lower():
-                pb.append(f"signature : « {a} » ne doit pas apparaître")
-    else:
+    sig = SIGNATURES.get(nom)
+    if not nom:
         pb.append("recruteuse inconnue dans le dossier")
-    if d.get("membre_vetcoop") and "vetcoop" not in t.lower():
+    elif not sig:
+        pb.append(f"pas de signature connue pour « {nom} » : l'ajouter à SIGNATURES et au gabarit")
+    else:
+        if not t.endswith("\n" + sig):
+            pb.append("signature : le mail doit se terminer par « " + sig.replace("\n", " / ") + " », à l'identique")
+        for a in set(SIGNATURES) - {nom}:
+            if re.search(r"\b" + re.escape(a.split()[0]) + r"\b", t, re.I):
+                pb.append(f"signature : « {a} » ne doit pas apparaître")
+    vc = bool(d.get("membre_vetcoop"))
+    if vc and "vetcoop" not in t.lower():
         pb.append("adhérent Vetcoop : la mention du partenariat manque")
-    if not d.get("membre_vetcoop") and "vetcoop" in t.lower():
+    if not vc and "vetcoop" in t.lower():
         pb.append("pas adhérent Vetcoop : la mention du partenariat est interdite")
+    if t.startswith("Bonjour"):
+        pb += gabarit_fr(d, t, vc, sig)
+    return pb
+
+
+def gabarit_fr(d, t, vc, sig):
+    """Le gabarit français, paragraphe par paragraphe. Renvoie les motifs de refus."""
+    ps = [p.strip() for p in re.split(r"\n[ \t]*\n", t)]
+    attendu = 7 if vc else 6
+    if len(ps) != attendu:
+        return [f"{len(ps)} paragraphes au lieu de {attendu} (salutation, présentation, annonce, "
+                + ("Vetcoop, " if vc else "") + "demande d'appel, « Cordialement, », signature)"]
+    pb = []
+    if not RX_SALUT.fullmatch(ps[0]):
+        pb.append(f"salutation hors gabarit (« {ps[0][:60]} ») : « Bonjour Docteur <Nom>, », « Bonjour Docteur, » ou, pour un contact non vétérinaire, « Bonjour Madame|Monsieur <Nom>, »")
+    if ps[1] != PRESENTATION:
+        pb.append("paragraphe de présentation modifié : il est fixe")
+    m = RX_ANNONCE.fullmatch(ps[2])
+    if not m:
+        pb.append("paragraphe de l'annonce hors gabarit : « Je me permets de vous contacter suite à votre annonce <canal>. "
+                  "J'échange avec plusieurs vétérinaires qui recherchent un poste <…>, <niveau>. », rien d'autre")
+    else:
+        svs = any("SVS" in c for c in d.get("canaux") or [])
+        if svs != ("SVS" in m.group(1)):
+            pb.append("canal : « sur le portail de l'emploi de la SVS » si et seulement si l'annonce vient du portail SVS")
+    r = REDIT.search(ps[2])
+    if r:
+        pb.append(f"le paragraphe de l'annonce redit l'annonce (« {r.group(0)} ») : décrire le poste du côté des candidats, sans chiffre")
+    ville = (d.get("ville") or "").strip()
+    if len(ville) > 2 and re.search(r"\b" + re.escape(ville) + r"\b", ps[2], re.I):
+        pb.append(f"la ville (« {ville} ») redit l'annonce : écrire la région")
+    if vc and not RX_VETCOOP.fullmatch(ps[3]):
+        pb.append("paragraphe Vetcoop modifié : il est fixe (seul « cabinet » ou « clinique » varie)")
+    if ps[-3] != APPEL:
+        pb.append("demande d'appel modifiée : elle est fixe")
+    if ps[-2] != "Cordialement,":
+        pb.append("« Cordialement, » attendu seul avant la signature")
+    if sig and ps[-1] != sig:
+        pb.append("signature à l'identique, sur ses propres lignes après « Cordialement, »")
     return pb
 
 

@@ -144,7 +144,7 @@ Pour l'instant la recruteuse est Sarah Vanhersel. Signature exacte, sur trois li
 
 ```
 Sarah Vanhersel
-Vétérinaire et consultante en recrutement
+Vétérinaire et consultante en recrutement - SaRecrute
 +33 6 75 08 38 86
 ```
 
